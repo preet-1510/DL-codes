@@ -1,59 +1,80 @@
-import tensorflow as tf 
-from tensorflow.keras import layers, models, regularizers 
-import matplotlib.pyplot as plt 
- 
-# 1. Load dataset 
-(x_train, y_train), (x_test, y_test) = tf.keras.datasets.mnist.load_data() 
+import tensorflow as tf
+from tensorflow.keras import layers, models, regularizers
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
 
-x_train = x_train.reshape(-1, 784).astype("float32") / 255.0 
-x_test  = x_test.reshape(-1, 784).astype("float32") / 255.0 
- 
-# 2. Function to build models 
-def make_model(use_l2=False, use_dropout=False): 
-    reg = regularizers.l2(0.001) if use_l2 else None 
-    model = models.Sequential() 
-    model.add(layers.Dense(128, activation='relu', input_shape=(784,), kernel_regularizer=reg)) 
-    if use_dropout: 
-        model.add(layers.Dropout(0.5))  # 50% dropout 
-    model.add(layers.Dense(10, activation='softmax')) 
-    model.compile(optimizer='adam', 
-                  loss='sparse_categorical_crossentropy', 
-                  metrics=['accuracy']) 
-    return model 
- 
-# 3. Create models 
-baseline = make_model()                   # No regularization 
-l2_model = make_model(use_l2=True)        # With L2 
-dropout_model = make_model(use_dropout=True)  # With Dropout 
- 
-# 4. Train models 
-hist_baseline = baseline.fit(x_train, y_train, epochs=5, batch_size=128,validation_split=0.1, verbose=0)
+# 1️⃣ Load your custom dataset (update path as needed)
+data = pd.read_csv("C:\\Users\\ADMIN\\Downloads\\fashion-mnist_test.csv")
 
-hist_l2 = l2_model.fit(x_train, y_train, epochs=5, batch_size=128, validation_split=0.1, verbose=0)
+# 2️⃣ Separate features (X) and labels (y)
+X = data.drop("label", axis=1).values / 255.0   # normalize pixel values
+y = data["label"].values
 
-hist_dropout = dropout_model.fit(x_train, y_train, epochs=5, batch_size=128, validation_split=0.1, verbose=0) 
+# 3️⃣ Split data into train/test
+x_train, x_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
 
-# 5. Compare test accuracy 
-print("Baseline Accuracy:", baseline.evaluate(x_test, y_test, verbose=0)[1]) 
-print("L2 Accuracy:", l2_model.evaluate(x_test, y_test, verbose=0)[1]) 
-print("Dropout Accuracy:", dropout_model.evaluate(x_test, y_test, verbose=0)[1]) 
+# 4️⃣ Build models using Sequential([...])
+baseline = models.Sequential([
+    layers.Input(shape=(784,)),
+    layers.Dense(128, activation='relu'),
+    layers.Dense(10, activation='softmax')
+])
 
-# 6. Plot loss curves 
-# plt.plot(hist_baseline.history['loss'], label="Baseline Train") 
-plt.plot(hist_baseline.history['val_loss'], label="Baseline Val") 
-plt.plot(hist_l2.history['val_loss'], label="L2 Val") 
-plt.plot(hist_dropout.history['val_loss'], label="Dropout Val") 
-plt.xlabel("Epochs") 
-plt.ylabel("Loss") 
-plt.title("Validation Loss Comparison") 
-plt.legend() 
-plt.show() 
-# 7. Plot accuracy curves 
-plt.plot(hist_baseline.history['val_accuracy'], label="Baseline Val Acc") 
-plt.plot(hist_l2.history['val_accuracy'], label="L2 Val Acc") 
-plt.plot(hist_dropout.history['val_accuracy'], label="Dropout Val Acc") 
-plt.xlabel("Epochs") 
-plt.ylabel("Accuracy") 
-plt.title("Validation Accuracy Comparison") 
-plt.legend() 
-plt.show() 
+l2_model = models.Sequential([
+    layers.Input(shape=(784,)),
+    layers.Dense(128, activation='relu', kernel_regularizer=regularizers.l2(0.001)),
+    layers.Dense(10, activation='softmax')
+])
+
+dropout_model = models.Sequential([
+    layers.Input(shape=(784,)),
+    layers.Dense(128, activation='relu'),
+    layers.Dropout(0.5),
+    layers.Dense(10, activation='softmax')
+])
+
+# 5️⃣ Compile all models
+for model in [baseline, l2_model, dropout_model]:
+    model.compile(optimizer='adam',
+                  loss='sparse_categorical_crossentropy',
+                  metrics=['accuracy'])
+
+# 6️⃣ Train each model
+print("\n🔹 Training Baseline Model...")
+h1 = baseline.fit(x_train, y_train, epochs=5, batch_size=128, verbose=1)
+
+print("\n🔹 Training L2 Regularized Model...")
+h2 = l2_model.fit(x_train, y_train, epochs=5, batch_size=128, verbose=1)
+
+print("\n🔹 Training Dropout Model...")
+h3 = dropout_model.fit(x_train, y_train, epochs=5, batch_size=128, verbose=1)
+
+# 7️⃣ Evaluate models on test data
+print(f"\n✅ Baseline Accuracy: {baseline.evaluate(x_test, y_test, verbose=0)[1]:.4f}")
+print(f"✅ L2 Accuracy: {l2_model.evaluate(x_test, y_test, verbose=0)[1]:.4f}")
+print(f"✅ Dropout Accuracy: {dropout_model.evaluate(x_test, y_test, verbose=0)[1]:.4f}")
+
+# 8️⃣ Plot training curves
+plt.figure(figsize=(10,4))
+
+# Loss
+plt.subplot(1,2,1)
+plt.plot(h1.history['loss'], label='Baseline')
+plt.plot(h2.history['loss'], label='L2')
+plt.plot(h3.history['loss'], label='Dropout')
+plt.title("Training Loss")
+plt.xlabel("Epochs"); plt.ylabel("Loss")
+plt.legend(); plt.grid(True)
+
+# Accuracy
+plt.subplot(1,2,2)
+plt.plot(h1.history['accuracy'], label='Baseline')
+plt.plot(h2.history['accuracy'], label='L2')
+plt.plot(h3.history['accuracy'], label='Dropout')
+plt.title("Training Accuracy")
+plt.xlabel("Epochs"); plt.ylabel("Accuracy")
+plt.legend(); plt.grid(True)
+
+# plt.tight_layout()
+plt.show()
